@@ -36,10 +36,11 @@ const hm=sec=>{const m=Math.round(sec/60);return m>=60?Math.floor(m/60)+' ч '+(
 
 /* ---------- состояние шага ---------- */
 let R={st:'ready',timer:null,k:0,q:[],nextT:0,left:0,paused:false,hits:0,tgt:null,hold:0,lastT:0,mr:null,chunks:[],tf:0};
-function stopAll(){clearInterval(R.timer);R.timer=null;if(R.mr&&R.mr.state==='recording')R.mr.stop();R.st='ready';R.paused=false}
+function stopAll(){R.ord=null;clearInterval(R.timer);R.timer=null;if(R.mr&&R.mr.state==='recording')R.mr.stop();R.st='ready';R.paused=false}
 const cur=()=>steps[S.i];
 const bpmOf=s=>Math.max(30,s.bpm+S.off);
-const chordAt=(s,bar)=>s.seq[Math.floor(bar/s.per)%s.seq.length];
+const chordAt=(s,bar)=>R.ord?R.ord[bar]:s.seq[Math.floor(bar/s.per)%s.seq.length];
+function mkOrder(s){const o=[s.seq[0]];for(let i=1;i<=s.bars;i++){let c;do{c=s.seq[Math.floor(Math.random()*s.seq.length)]}while(c===o[i-1]&&s.seq.length>1);o.push(c)}return o}
 
 function render(){
   stopAll();const s=cur();
@@ -90,7 +91,7 @@ function go(d){
 
 /* ---------- повтор с метрономом ---------- */
 function drillStart(){
-  const s=cur(),c=A.ctx();wake();R.st='run';R.k=0;R.q=[];R.nextT=c.currentTime+.4;R.paused=false;
+  const s=cur(),c=A.ctx();wake();R.ord=s.shuf?mkOrder(s):null;R.st='run';R.k=0;R.q=[];R.nextT=c.currentTime+.4;R.paused=false;
   $('next').disabled=true;$('next').textContent='Играйте…';
   setLinks([['▶ Услышать бой',()=>A.hearPattern(s.seq[0]||'Am',C.PAT[s.pat],bpmOf(s))],['Пауза',drillPause]]);
   clearInterval(R.timer);R.timer=setInterval(drillPump,25);drillPump();
@@ -210,6 +211,8 @@ $('mHome').onclick=()=>{
 $('mFree').onclick=()=>{location.href='free.html'};
 $('mReset').onclick=()=>{if(!confirm('Стереть весь прогресс и начать с нуля?'))return;S={i:0,off:0,snd:true};save();$('menu').classList.add('hid');render()};
 const LESSONS=[
+ ['Как не уставать','1) Нажал — сыграл — отпустил: между аккордами снимайте давление. 2) Слушайте звук, а не пальцы. 3) Мысленная репетиция (закрыть глаза и «поставить» аккорды) почти так же полезна, как обычная, но не грузит пальцы. 4) Первые дни кончики пальцев болят, мозоли обычно появляются за 3–4 недели: это ориентир из руководств, а не медицинская норма. 5) Струны низкого натяжения и невысокая высота струн над грифом уменьшают нужное давление. 6) Боль в суставе или запястье, онемение — стоп.'],
+ ['Как учиться быстрее','Короткие блоки с перерывами, смешивание навыков (аккорды, бой, пение в одном занятии), аккорды в случайном порядке, мысленная репетиция, запись себя и план «если — то». Это общие принципы из исследований по моторному обучению и мотивации: сила эффекта у начинающих музыкантов изучена слабо.'],
  ['Как читать схему','Четыре вертикальные линии: струны G, C, E, A слева направо. Горизонтали: лады (промежутки между металлическими планками, первый ближе к головке). Точка — куда поставить палец. Кружок сверху — струна открыта.'],
  ['Если плохо звучит','Дребезжит: палец далеко от планки лада или слабо прижат. Глухо: палец касается соседней струны, приподнимите сустав. Больно кончикам пальцев: нормально первые дни, делайте перерывы. Больно в суставах или запястье: остановитесь.'],
  ['Берегите пальцы','Давите минимально, ставьте палец сразу за планкой. Жжение, острая боль, онемение — повод остановиться. Чередуйте аккорды, ритм и пение; перерывы по таймеру обязательны.'],
@@ -217,9 +220,10 @@ const LESSONS=[
  ['Почему форма песни такая','Опора из ресёрча: знакомая форма и одно отличие, хук в первые секунды, простые слова и повтор. Это тренды по большим выборкам, а не гарантия.'],
  ['Чек-лист записи','Укулеле настроена. Телефон на расстоянии вытянутой руки, тихая комната. Три дубля подряд. Выберите дубль, где лучше хук. Вырежьте 15 секунд припева. Покажите знакомому: он напоёт хук через час?']
 ];
+const SOURCES=[['Чередование и блоки в обучении музыке (Carter, Grahn 2016)','https://pmc.ncbi.nlm.nih.gov/articles/PMC4989027'],['Мысленная и обычная практика у музыкантов','https://pmc.ncbi.nlm.nih.gov/articles/PMC3747442'],['Внешний фокус внимания и музыкальное исполнение (Mornell, Wulf 2018)','https://oasis.library.unlv.edu/kns_fac_articles/224'],['Сон и закрепление двигательных навыков, музыканты','https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4966959/'],['Мелодические особенности запоминающихся мелодий (Jakubowski 2016)','https://www.apa.org/news/press/releases/2016/11/earworms'],['Планы «если — то»: мета-обзор (Gollwitzer, Sheeran 2006)','https://cancercontrol.cancer.gov/brp/research/constructs/implementation-intentions'],['Ограничения и творчество (Haught-Tromp 2016)','https://www.rider.edu/sites/default/files/docs/tromp_haught-tromp_PACA_2016.pdf'],['Боль в пальцах у новичков, струны и высота струн (руководство)','https://www.fretexpert.com/stop-fingers-hurting-ukulele']];
 const VIDEOS=[['Как держать укулеле (199 тыс.)','https://www.youtube.com/watch?v=g_7u1hKCzko'],['Как играть боем (3,5 мин)','https://www.youtube.com/watch?v=Jw4BJOcxqK8'],['Лучший бой для начинающих','https://www.youtube.com/watch?v=gG9DM9hSXyg'],['Строй, аккорды и бой (9,5 мин)','https://www.youtube.com/watch?v=z57W_E2DEdo']];
 $('mLessons').onclick=()=>{const b=$('lessonBox');b.classList.toggle('hid');
-  b.innerHTML=LESSONS.map(l=>`<div class="card" style="margin-top:10px"><b>${l[0]}</b><p style="margin-top:6px">${l[1]}</p></div>`).join('')+'<p class="sub" style="margin-top:10px">Видео (выбраны по названию, я их целиком не смотрел):</p>'+VIDEOS.map(v=>`<div><a href="${v[1]}" target="_blank" rel="noopener">${v[0]}</a></div>`).join('')};
+  b.innerHTML=LESSONS.map(l=>`<div class="card" style="margin-top:10px"><b>${l[0]}</b><p style="margin-top:6px">${l[1]}</p></div>`).join('')+'<p class="sub" style="margin-top:10px">Видео (выбраны по названию, я их целиком не смотрел):</p>'+VIDEOS.map(v=>`<div><a href="${v[1]}" target="_blank" rel="noopener">${v[0]}</a></div>`).join('')+'<p class="sub" style="margin-top:10px">Откуда советы (сила доказательств у начинающих разная, часть данных из спорта и общей психологии):</p>'+SOURCES.map(v=>`<div style="margin-bottom:4px"><a href="${v[1]}" target="_blank" rel="noopener">${v[0]}</a></div>`).join('')};
 window.__guide={steps,render,go,S:()=>S,R:()=>R};
 render();
 })();
