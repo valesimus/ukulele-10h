@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Тренажёр</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Тренажёр">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#4f46e5">
+<script src="https://telegram.org/js/telegram-web-app.js" onerror="void 0"></script>
+<style>
+  :root{--bg:#fff;--fg:#1c1c1e;--mut:#6b6b70;--card:#f3f3f6;--acc:#4f46e5;--ok:#16a34a;--bad:#dc2626}
+  @media (prefers-color-scheme:dark){:root{--bg:#121214;--fg:#f2f2f5;--mut:#9a9aa3;--card:#1e1e22;--acc:#818cf8;--ok:#4ade80;--bad:#f87171}}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  main{max-width:520px;margin:0 auto;padding:12px 16px 24px}
+  header{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-bottom:6px}
+  .stage{font-size:13px;color:var(--mut);margin-bottom:6px}
+  .dots{display:flex;gap:6px;margin-bottom:12px}
+  .dots i{flex:1;height:6px;border-radius:3px;background:var(--card)}.dots i.done{background:var(--ok)}.dots i.cur{background:var(--acc)}
+  .card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}
+  h1{font-size:22px;margin:0 0 4px}.txt{color:var(--mut);font-size:15px;margin:0}
+  .timer{font-size:44px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+  .big{font-size:60px;font-weight:700;line-height:1;text-align:center}
+  .sub{text-align:center;color:var(--mut);font-size:14px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+  button{font:inherit;padding:12px 18px;border-radius:12px;border:0;background:var(--acc);color:#fff;cursor:pointer;min-height:44px}
+  button.sec{background:var(--bg);color:var(--fg);border:1px solid var(--mut)}
+  button.go{width:100%;font-size:18px;padding:14px}
+  .shapes{display:flex;justify-content:center;align-items:flex-end;gap:16px}
+  .grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:10px 0 4px;text-align:center}
+  .grid div{padding:6px 0;border-radius:8px;background:var(--bg);font-size:22px;font-weight:700}
+  .grid div.on{background:var(--acc);color:#fff}
+  .grid small{display:block;font-size:11px;font-weight:400;color:var(--mut)}.grid div.on small{color:#fff}
+  .meter{position:relative;height:12px;background:var(--bg);border-radius:6px;margin:16px 0}
+  .meter .z{position:absolute;left:35%;width:30%;top:0;bottom:0;background:var(--ok);opacity:.25;border-radius:6px}
+  #needle,#tneedle{position:absolute;top:-4px;width:5px;height:20px;border-radius:3px;background:var(--acc);left:50%;transition:left .06s}
+  .prog{height:8px;background:var(--bg);border-radius:4px;overflow:hidden}.prog div{height:100%;background:var(--ok);width:0}
+  .hid{display:none}
+  details{margin-top:8px;color:var(--mut);font-size:14px}summary{cursor:pointer}
+  #tunerBox{border:2px solid var(--acc)}
+  audio{width:100%;margin-top:6px}
+  .stats{display:flex;justify-content:space-around;text-align:center;font-size:13px;color:var(--mut)}.stats b{display:block;font-size:20px;color:var(--fg)}
+</style>
+</head>
+<body>
+<main>
+  <header><span id="hr">Круг 1</span><span id="ht">Всего: 0 ч 0 мин</span></header>
+  <div class="stage" id="stageLine"></div>
+  <div class="prog" style="margin-bottom:8px"><div id="stBar"></div></div>
+  <div class="dots" id="dots"></div>
+
+  <div class="card">
+    <h1 id="title">Готовы?</h1>
+    <p class="txt" id="txt"></p>
+  </div>
+
+  <div class="card" id="stageCard">
+    <div class="timer" id="tm">—</div>
+
+    <div id="strumBox" class="hid">
+      <div class="shapes"><div id="curS"></div><div id="nxtS" style="opacity:.55;transform:scale(.7);transform-origin:bottom"></div></div>
+      <div class="sub" id="finger"></div>
+      <div class="grid" id="grid"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="sec" id="bm">−5</button>
+        <div><b id="bpm">50</b> <span class="sub">темп</span></div>
+        <button class="sec" id="bp">+5</button>
+      </div>
+    </div>
+
+    <div id="noteBox" class="hid">
+      <div class="big" id="tgt">—</div>
+      <div class="sub" id="tgtHz">&nbsp;</div>
+      <div class="meter"><div class="z"></div><div id="needle"></div></div>
+      <div class="prog"><div id="hold"></div></div>
+      <div class="sub" style="margin-top:6px" id="live">—</div>
+      <div class="row" style="margin-top:8px"><button class="sec" id="mic">Включить микрофон</button><button class="sec" id="tone">Услышать ноту</button></div>
+      <div class="sub" id="score" style="margin-top:6px">Попаданий: 0</div>
+    </div>
+
+    <div id="humBox" class="hid"><div class="row"><button class="sec" id="rec">● Записать идею</button></div><div id="recs"></div></div>
+
+    <div id="rateBox" class="hid">
+      <p class="txt" style="text-align:center;margin-bottom:8px">Как прошла фаза?</p>
+      <div class="row"><button id="rok">Чисто: +5 темп</button><button class="sec" id="rbad">Ошибки: −5 темп</button></div>
+    </div>
+
+    <div id="gateBox" class="hid">
+      <p class="txt" style="text-align:center;margin-bottom:8px" id="gateTxt"></p>
+      <div class="row"><button id="gok">Готов к следующему этапу</button><button class="sec" id="gmore">Ещё 30 минут на этом</button></div>
+    </div>
+  </div>
+
+  <div class="stats"><div><b id="cChg">0</b>смен аккордов</div><div><b id="cStr">0</b>ударов</div><div><b id="cNote">0</b>нот попало</div></div>
+
+  <button class="go" id="go" style="margin-top:12px">Старт</button>
+  <div class="row" style="margin-top:8px"><button class="sec" id="skip">Пропустить фазу</button><button class="sec" id="tuneBtn">Настроить укулеле</button></div>
+
+  <div class="row" style="margin-top:8px"><button class="sec" id="hearC">▶ Услышать аккорд</button><button class="sec" id="hearP">▶ Услышать бой</button><button class="sec" id="chkC">🎤 Проверить аккорд</button><button class="sec" id="helpB">Урок и видео</button></div>
+
+  <details style="margin-top:8px"><summary>На главный экран iPhone</summary>
+    <div class="sub" id="homeTxt" style="margin-top:6px">Внутри Telegram нажмите кнопку ниже. Если ничего не произошло: откройте адрес тренажёра в Safari (не в Telegram), нажмите «Поделиться» → «На экран Домой». Адрес меняется при каждом запуске на компьютере, тогда значок придётся добавить заново: надёжнее открывать через кнопку «Тренажёр» в чате с ботом.</div>
+    <div class="row" style="margin-top:6px"><button class="sec" id="homeB">Добавить на главный экран</button></div>
+  </details>
+  <details style="margin-top:8px"><summary>Цветные аккорды (по желанию)</summary>
+    <div class="row" style="margin-top:6px"><button class="sec cc" data-c="Dm">Dm</button><button class="sec cc" data-c="E7">E7</button><button class="sec cc" data-c="Am7">Am7</button><button class="sec cc" data-c="C7">C7</button></div>
+    <div class="shapes" id="ccShape" style="margin-top:6px"></div>
+    <div class="sub" id="ccTxt">Нажмите на аккорд: услышите его и увидите, как ставить. Учите их только когда пальцы привыкли.</div>
+  </details>
+
+  <div class="card hid" id="checkBox" style="margin-top:12px">
+    <div class="txt" id="chkTxt"></div>
+    <div class="row" style="margin-top:8px"><button class="sec" id="chkClose">Закрыть</button></div>
+  </div>
+
+  <div class="card hid" id="helpBox" style="margin-top:12px">
+    <h1 id="hTitle"></h1><p class="txt" id="hTxt"></p>
+    <div class="row" style="margin:10px 0"><button class="sec" id="hPrev">←</button><span class="sub" id="hNum"></span><button class="sec" id="hNext">→</button></div>
+    <div class="txt" style="margin-bottom:6px"><b>Видео</b> (выбраны по названию и числу просмотров; я их целиком не смотрел):</div>
+    <div id="hVid" class="txt"></div>
+    <div class="row" style="margin-top:8px"><button class="sec" id="hClose">Закрыть</button></div>
+  </div>
+
+  <div class="card hid" id="tunerBox" style="margin-top:12px">
+    <h1>Настройка укулеле</h1>
+    <p class="txt">Выберите струну и дёргайте её. Нужна нота в центре зелёной зоны. Стрелка слева — струна звучит низко: слегка подтяните колок (звук станет выше). Справа — высоко: ослабьте. Крутите колок чуть-чуть, потом снова дёрните струну.</p>
+    <div class="row" style="margin:10px 0"><button class="sec ts" data-f="392" data-n="G (соль)">G</button><button class="sec ts" data-f="261.63" data-n="C (до)">C</button><button class="sec ts" data-f="329.63" data-n="E (ми)">E</button><button class="sec ts" data-f="440" data-n="A (ля)">A</button></div>
+    <div class="big" id="tname" style="font-size:36px">—</div>
+    <div class="meter"><div class="z" style="left:45%;width:10%"></div><div id="tneedle"></div></div>
+    <div class="sub" id="tlive">Нажмите на струну</div>
+    <div class="row" style="margin-top:8px"><button class="sec" id="tclose">Закрыть</button></div>
+  </div>
+
+  <details><summary>Ноты по-русски</summary><div class="txt" style="margin-top:6px">C = до, D = ре, E = ми, F = фа, G = соль, A = ля, B = си. Цифра справа — октава: чем больше, тем выше.</div></details>
+  <details><summary>Что такое темп (BPM)</summary><div class="txt" style="margin-top:6px">Темп — сколько счётных долей в минуту. Один такт = 4 доли = один аккорд. 45 — медленно, успеваете поставить пальцы; 70 — уверенно; 100 — быстро. Растёт сам, когда вы отмечаете фазу «Чисто».</div></details>
+  <details><summary>Бой: как читать</summary><div class="txt" style="margin-top:6px">8 клеток = 1 такт, счёт «1 и 2 и 3 и 4 и». ↓ удар вниз (большим или указательным по струнам над розеткой), ↑ удар вверх, · пропуск (рука всё равно качается). Рука не останавливается.</div></details>
+  <details><summary>Настройки и сброс</summary>
+    <div class="row" style="margin-top:6px;justify-content:flex-start">
+      <label class="txt"><input type="checkbox" id="snd" checked> звук метронома</label>
+      <button class="sec" id="reset">Сбросить прогресс</button>
+    </div>
+  </details>
+</main>
+
+<script src="chord.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const FAST=/[?&]fast=1/.test(location.search);
+try{if(window.Telegram&&Telegram.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand()}}catch(e){}
+function store(k,v){try{if(v===undefined){const r=localStorage.getItem(k);return r?JSON.parse(r):null}localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+
+/* ---------- данные ---------- */
+const CH={C:[0,0,0,3],Am:[2,0,0,0],F:[2,0,1,0],G:[0,2,3,2],G6:[0,2,0,2],Dm:[2,2,1,0],E7:[1,2,0,2],Am7:[0,0,0,0],C7:[0,0,0,1]};
+const FING={
+  Am:'Средний палец: струна G, 2 лад. Остальные струны открыты.',
+  C:'Безымянный палец: струна A, 3 лад. Остальные открыты.',
+  F:'Указательный: струна E, 1 лад. Средний: струна G, 2 лад.',
+  G:'Указательный: C, 2 лад. Средний: A, 2 лад. Безымянный: E, 3 лад.',
+  Dm:'Указательный: E, 1 лад. Средний: G, 2 лад. Безымянный: C, 2 лад.',
+  E7:'Указательный: G, 1 лад. Средний: C, 2 лад. Безымянный: A, 2 лад.',
+  G6:'Указательный: C, 2 лад. Средний: A, 2 лад. Струны G и E открыты. Это лёгкая замена G.',
+  Am7:'Ничего не зажимать: все четыре струны открыты.',
+  C7:'Указательный: A, 1 лад. Остальные открыты.'
+};
+const PAT={
+  p1:{n:'Вниз на каждый счёт',c:['↓','','↓','','↓','','↓','']},
+  p2:{n:'Вниз-вверх',c:['↓','↑','↓','↑','↓','↑','↓','↑']},
+  p3:{n:'Основной бой',c:['↓','','↓','↑','','↑','↓','↑']},
+  pick:{n:'Перебор G C E A E C E A',c:['G','C','E','A','E','C','E','A'],pick:true}
+};
+const curPat=()=>{const g=st();return PAT[(PH[S.phase].id==='hum'&&g.humPat)?g.humPat:g.pat]};
+const CNT=['1','и','2','и','3','и','4','и'];
+const RU={C:'до',D:'ре',E:'ми',F:'фа',G:'соль',A:'ля',B:'си'};
+/* этапы: min = минут на этап (всего 600 = 10 ч). humTxt = задание по песне в фазе «Цикл + мелодия» */
+const STAGES=[
+ {n:'Знакомство',min:50,chords:['Am','C'],pairs:[['Am','C']],loop:['Am','C'],hum:['Am','C'],pat:'p1',notes:[45,50,52],
+  humTxt:'ХУК. Играйте Am C и бормочите одну короткую фразу на 4–8 слогов на одной-двух нотах («я ушёл», «не звони», «ночной город»). Не думайте о смысле: ищите, что приятно повторять. Запишите 3 варианта кнопкой «Записать».',
+  intro:'Два аккорда в один палец и удар вниз. Давите ровно настолько, чтобы звук был чистым. Цель: менять Am и C без остановки на каждый такт.'},
+ {n:'Три аккорда',min:90,chords:['Am','C','F'],pairs:[['Am','F'],['F','C'],['C','Am']],loop:['Am','F','C'],hum:['Am','F','C'],pat:'p1',notes:[45,48,50,52],
+  humTxt:'ХУК. Из прошлых 3 вариантов выберите тот, что лучше пристаёт. Пойте его на 2–3 нотах поверх Am F C и повторяйте 3 раза подряд: песня запоминается повтором. Запишите лучший.',
+  intro:'Добавляем F (два пальца). При F → Am средний палец остаётся на месте, снимается только указательный. Цель: круг Am F C без ошибок и без лишнего нажима.'},
+ {n:'Круг из четырёх',min:100,humTxt:'ПРИПЕВ. Цикл здесь Am F C G6; припев по плану будет F C G6 Am. Поставьте хук первой строкой припева, допишите ещё 3 строки, короткие, простые слова. Последняя строка = хук ещё раз.',chords:['Am','F','C','G6'],pairs:[['Am','F'],['F','C'],['C','G6'],['G6','Am']],loop:['Am','F','C','G6'],hum:['Am','F','C','G6'],pat:'p2',notes:[45,48,50,52,55,57],
+  intro:'Добавляем G6: лёгкая замена G на два пальца, звучит мягче и вписывается в наш круг. Бой вниз-вверх: рука качается без остановки. Цель: Am F C G6 на 65 BPM.'},
+ {n:'Основной бой',min:110,chords:['Am','F','C','G6'],pairs:[['Am','F'],['F','C'],['C','G6'],['G6','Am']],loop:['Am','F','C','G6'],hum:['Am','F','C','G6'],pat:'p3',notes:[45,48,50,52,55,57],
+  humTxt:'КУПЛЕТ. Четыре строки на цикл Am F C G6: где я, что происходит, что чувствую, что изменилось. Образы вместо чувств. Ударный слог каждой строки кладите на удар вниз (↓).',
+  intro:'Бой с пропусками: ↓ . ↓↑ . ↑↓↑. Руку не останавливайте, пропуски считайте про себя. Напевайте мотив поверх цикла.'},
+ {n:'Припев и перебор',min:110,humTxt:'ОДНО ОТЛИЧИЕ. Соберите песню целиком: интро, куплет, припев, куплет, припев, припев. Добавьте одну необычную деталь: пауза на один такт перед последним припевом (рука замирает), или перебор в куплете и бой в припеве. Одной детали достаточно.',chords:['Am','F','C','G6'],pairs:[['C','G6'],['G6','Am'],['F','Am'],['Am','C']],loop:['F','C','G6','Am'],hum:['Am','F','C','G6','F','C','G6','Am'],pat:'pick',humPat:'p3',notes:[45,47,48,50,52,53,55,57],
+  intro:'Те же аккорды, другой порядок: припев F C G6 Am. Перебор: большой палец — струны G и C, указательный — E, средний — A. Dm, E7, Am7, C7 — по желанию (кнопка «Цветные аккорды»), когда пальцы привыкли.'},
+ {n:'Сборка песни',min:140,humTxt:'ЗАПИСЬ. Играйте песню от начала до конца и записывайте кнопкой «Записать». Три дубля, потом выберите лучший. Из припева вырежьте 15 секунд: это клип для соцсетей. Покажите песню знакомому: запомнил ли он хук после одного прослушивания?',chords:['Am','F','C','G6'],pairs:[['C','G6'],['G6','Am'],['F','Am'],['Am','C']],loop:['F','C','G6','Am'],hum:['Am','F','C','G6','F','C','G6','Am'],pat:'p3',notes:[45,47,48,50,52,53,55,57],
+  intro:'Цель: сложить песню по шагам из карточек «Урок и видео» (песня 1–6): мысль, центральная фраза, куплет, припев, мелодия на «ла-ла», аккорды. Записывайте идеи кнопкой «Записать».'}
+];
+const PH=[
+ {id:'warm',t:'Разминка голоса',d:180,x:'1) Закройте рот и мычите «м-м-м» на одной удобной ноте, чувствуя вибрацию на губах; потом ведите звук вверх-вниз. 2) Сирена: плавно ведите голос вверх до самой высокой удобной ноты и обратно, как сирена скорой. 3) Трель: пускайте воздух через расслабленные губы с лёгким звуком. Без напряжения, горло не должно болеть.'},
+ {id:'strum',t:'Бой',d:240,x:'Один аккорд, только ритм. Считайте вслух «раз и два и три и четыре и». Бейте указательным пальцем над розеткой, кисть расслаблена. Рука качается всегда, даже на пропусках.'},
+ {id:'pairs',t:'Пары аккордов',d:240,x:'Меняйте аккорд на «раз» (первая клетка), не останавливаясь. Ошиблись — играйте дальше.'},
+ {id:'loop',t:'Цикл аккордов',d:180,x:'Весь круг подряд с боем. Смотрите на следующий аккорд заранее.'},
+ {id:'notes',t:'Попадание в ноты',d:240,x:'Пойте «а» на названную ноту, пока полоска не заполнится. Кнопка «Услышать ноту» включает опорный тон.'},
+ {id:'hum',t:'Цикл + мелодия',d:180,x:'Играйте цикл и напевайте «ла-ла» мотив из 3–5 нот. Нашли — запишите.'},
+ {id:'rest',t:'Отдых',d:120,x:'Положите укулеле, потрясите кисти, попейте воды. Голос тоже отдыхает.'}
+];
+const DRILL=['strum','pairs','loop','hum'];
+
+/* ---------- состояние ---------- */
+let S=Object.assign({round:1,phase:0,stage:0,stageSec:0,extra:0,bpm:45,totalSec:0,chg:0,str:0,hit:0},store('st')||{});
+S.phase=Math.min(S.phase,PH.length-1);S.stage=Math.min(S.stage,STAGES.length-1);
+let left=0,running=false,tickT=null,wait=false;
+/* прогресс хранится ещё и в облаке Telegram: адрес туннеля меняется, а облако привязано к вам */
+const TGW=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
+const CS=(TGW&&TGW.CloudStorage&&TGW.isVersionAtLeast&&TGW.isVersionAtLeast('6.9'))?TGW.CloudStorage:null;
+let csT=0;
+function save(){store('st',S);const n=Date.now();if(CS&&n-csT>4000){csT=n;try{CS.setItem('st',JSON.stringify(S))}catch(e){}}}
+if(CS){try{CS.getItem('st',(err,val)=>{if(err||!val)return;try{const r=JSON.parse(val);if((r.totalSec||0)>(S.totalSec||0)&&!running){S=Object.assign(S,r);S.phase=Math.min(S.phase,PH.length-1);S.stage=Math.min(S.stage,STAGES.length-1);showPhase()}}catch(e){}})}catch(e){}}
+let wl=null;
+async function wake(){try{if(navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running)wake()});
+const GOALS=[
+ 'Am и C меняются без остановки на каждый такт при 55 BPM, 4 круга подряд, звук чистый без дребезга.',
+ 'Am, F, C подряд без остановки при 60 BPM, давление лёгкое, пальцы не устают за фазу.',
+ 'Am, F, C, G6 подряд при 65 BPM, каждая смена вовремя, «Проверить аккорд» подтверждает каждый.',
+ 'Основной бой ↓ · ↓↑ · ↑↓↑ на цикле Am F C G6 при 65 BPM, рука не останавливается, мотив напевается поверх.',
+ 'Перебор на цикле без остановок при 60 BPM, а припев F C G6 Am играется основным боем.'
+];
+const dur=p=>FAST?3:PH[p].d;
+const st=()=>STAGES[S.stage];
+const stTarget=()=>(st().min+S.extra)*60;
+const hm=s=>Math.floor(s/3600)+' ч '+Math.floor(s%3600/60)+' мин';
+
+/* ---------- отрисовка ---------- */
+function shape(n,small){
+  const f=CH[n];let s=`<svg width="${small?84:104}" height="${small?104:128}" viewBox="0 0 84 104">`;
+  s+=`<text x="42" y="14" text-anchor="middle" font-size="15" fill="currentColor" font-weight="700">${n}</text>`;
+  for(let i=0;i<4;i++)s+=`<line x1="${14+i*18}" y1="24" x2="${14+i*18}" y2="94" stroke="currentColor" opacity=".6"/>`;
+  for(let j=0;j<=4;j++)s+=`<line x1="14" y1="${24+j*17.5}" x2="68" y2="${24+j*17.5}" stroke="currentColor" opacity="${j?'.3':'.9'}" stroke-width="${j?1:3}"/>`;
+  f.forEach((fr,i)=>{if(fr===0)s+=`<circle cx="${14+i*18}" cy="20" r="3" fill="none" stroke="currentColor"/>`;else s+=`<circle cx="${14+i*18}" cy="${24+(fr-.5)*17.5}" r="6" fill="var(--acc)"/>`});
+  return s+'</svg>';
+}
+function renderTop(){
+  const g=st();
+  $('hr').textContent='Круг '+S.round+' · фаза '+(S.phase+1)+'/'+PH.length;
+  $('ht').textContent='Всего: '+hm(S.totalSec);
+  $('stageLine').textContent='Этап '+(S.stage+1)+'/'+STAGES.length+': '+g.n+' · '+Math.floor(S.stageSec/60)+'/'+(g.min+S.extra)+' мин';
+  $('stBar').style.width=Math.min(100,S.stageSec/stTarget()*100)+'%';
+  $('dots').innerHTML=PH.map((_,i)=>`<i class="${i<S.phase?'done':i===S.phase?'cur':''}"></i>`).join('');
+  $('bpm').textContent=S.bpm;
+  $('cChg').textContent=S.chg;$('cStr').textContent=S.str;$('cNote').textContent=S.hit;
+}
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+function drawGrid(){
+  const pat=curPat();
+  $('grid').innerHTML=pat.c.map((c,i)=>`<div id="g${i}">${c||'·'}<small>${CNT[i]}</small></div>`).join('');
+}
+function showPhase(){
+  const p=PH[S.phase],g=st();
+  $('title').textContent=p.t;
+  $('txt').textContent=(p.id==='strum'&&PAT[g.pat].pick)
+    ?'Перебор: большой палец играет струны G и C, указательный — E, средний — A. Одна струна на клетку, считайте вслух «раз и два и…». Зажимайте аккорд еле-еле: давление только чтобы звук был чистым.'
+    :(p.id==='hum'&&g.humTxt)?g.humTxt
+    :p.x+(p.id==='strum'?' Бой этапа: '+PAT[g.pat].n+'.':'');
+  ['strumBox','noteBox','humBox','rateBox','gateBox'].forEach(i=>$(i).classList.add('hid'));
+  if(DRILL.includes(p.id)){$('strumBox').classList.remove('hid');drawGrid();}
+  if(p.id==='notes')$('noteBox').classList.remove('hid');
+  if(p.id==='hum')$('humBox').classList.remove('hid');
+  left=dur(S.phase);$('tm').textContent=fmt(left);renderTop();
+  if(S.phase===0&&S.stageSec===0)$('txt').textContent='Этап «'+g.n+'». '+g.intro+' Перед занятием настройте укулеле (кнопка внизу): строй уходит каждый день.';
+}
+
+/* ---------- метроном (восьмые) ---------- */
+let ac=null,mTimer=null,nextT=0,k=0,queue=[],seq=[],idx=0;
+function ctx(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;ac=new A()}if(ac.state==='suspended')ac.resume();return ac}
+function click(t,lvl){const c=ctx(),o=c.createOscillator(),g=c.createGain();o.frequency.value=lvl===2?1200:lvl===1?800:500;
+  g.gain.setValueAtTime(lvl===0?.12:.4,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g).connect(c.destination);o.start(t);o.stop(t+.06)}
+function buildSeq(){
+  const id=PH[S.phase].id,g=st();
+  if(id==='strum')seq=[g.chords[0]];
+  else if(id==='pairs'){seq=[];g.pairs.forEach(p=>{for(let r=0;r<4;r++)seq.push(...p)})}
+  else if(id==='loop')seq=g.loop.slice();
+  else seq=g.hum.slice();
+  idx=0;
+}
+function showChords(){
+  const a=seq[idx%seq.length],b=seq[(idx+1)%seq.length];
+  $('curS').innerHTML=shape(a);$('nxtS').innerHTML=seq.length>1?shape(b,true):'';
+  $('finger').textContent=FING[a]||'';
+}
+function sched(){
+  const c=ctx(),e=60/S.bpm/2;
+  while(nextT<c.currentTime+0.15){
+    const s=k%8;if($('snd').checked)click(nextT,s===0?2:s%2===0?1:0);
+    queue.push([nextT,s,k]);nextT+=e;k++;
+  }
+}
+function mtick(){
+  if(!ac)return;
+  while(queue.length&&queue[0][0]<=ac.currentTime){
+    const [,s,n]=queue.shift();
+    for(let i=0;i<8;i++){const e=$('g'+i);if(e)e.classList.toggle('on',i===s)}
+    if(curPat().c[s])S.str++;
+    if(s===0&&n>0&&PH[S.phase].id!=='strum'){idx++;S.chg++;showChords();renderTop()}
+    else if(s===0&&n>0){renderTop()}
+  }
+}
+function metroStart(){buildSeq();showChords();const c=ctx();k=0;queue=[];nextT=c.currentTime+0.2;clearInterval(mTimer);mTimer=setInterval(()=>{sched();mtick()},25);sched()}
+function metroStop(){clearInterval(mTimer);mTimer=null;for(let i=0;i<8;i++){const e=$('g'+i);if(e)e.classList.remove('on')}}
+
+/* ---------- высота звука ---------- */
+function yin(b,sr){
+  const N=b.length>>1,thr=0.12,d=new Float32Array(N);
+  for(let t=1;t<N;t++){let s=0;for(let i=0;i<N;i++){const x=b[i]-b[i+t];s+=x*x}d[t]=s}
+  let sum=0;d[0]=1;for(let t=1;t<N;t++){sum+=d[t];d[t]=d[t]*t/sum}
+  const lo=Math.floor(sr/700),hi=Math.floor(sr/60);let t=lo;
+  for(;t<hi;t++){if(d[t]<thr){while(t+1<hi&&d[t+1]<d[t])t++;break}}
+  if(t>=hi||d[t]>=thr)return -1;
+  const a=d[t-1],c=d[t+1],bb=d[t],den=2*(a-2*bb+c);return sr/(t+(den?(a-c)/den:0));
+}
+let an=null,an2=null,vbuf=null,vstream=null,vtimer=null;
+async function micOn(){
+  if(an)return true;
+  try{
+    vstream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const c=ctx(),src=c.createMediaStreamSource(vstream);an=c.createAnalyser();an.fftSize=4096;vbuf=new Float32Array(an.fftSize);src.connect(an);
+    an2=c.createAnalyser();an2.fftSize=16384;an2.smoothingTimeConstant=0;src.connect(an2);
+    $('mic').textContent='Микрофон включён';return true;
+  }catch(e){$('tgtHz').textContent='Нет доступа к микрофону ('+e.name+')';$('tlive').textContent='Нет доступа к микрофону ('+e.name+')';return false}
+}
+function readF(){an.getFloatTimeDomainData(vbuf);let r=0;for(const x of vbuf)r+=x*x;r=Math.sqrt(r/vbuf.length);return r>0.01?yin(vbuf,ac.sampleRate):-1}
+const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const nm=m=>{const n=NAMES[((m%12)+12)%12];return n+(Math.floor(m/12)-1)+(RU[n]?' · '+RU[n]:'')};
+const hz=m=>440*Math.pow(2,(m-69)/12);
+let tgt=null,holdT=0,lastT=0,hits=0;
+function nextTarget(){
+  const s=st().notes;let n;do{n=s[Math.floor(Math.random()*s.length)]}while(n===tgt&&s.length>1);
+  tgt=n;holdT=0;$('tgt').textContent=nm(n);$('tgtHz').textContent=hz(n).toFixed(1)+' Гц';$('hold').style.width='0%';
+}
+function vtick(){
+  if(!an)return;
+  const f=readF(),now=performance.now(),dt=Math.min(100,now-lastT);lastT=now;
+  if(f>0){
+    const m=69+12*Math.log2(f/440),cents=(m-tgt)*100;
+    $('live').textContent=nm(Math.round(m))+' · '+(cents>=0?'+':'')+cents.toFixed(0)+' центов';
+    $('needle').style.left=(50+Math.max(-50,Math.min(50,cents/2)))+'%';
+    if(Math.abs(cents)<35)holdT+=dt;else holdT=Math.max(0,holdT-dt);
+    if(holdT>=1000){hits++;S.hit++;$('score').textContent='Попаданий: '+hits;renderTop();nextTarget()}
+  }else{holdT=Math.max(0,holdT-dt);$('live').textContent='—'}
+  $('hold').style.width=Math.min(100,holdT/10)+'%';
+}
+function notesStart(){hits=0;$('score').textContent='Попаданий: 0';nextTarget();lastT=performance.now();clearInterval(vtimer);vtimer=setInterval(vtick,16)}
+function notesStop(){clearInterval(vtimer);vtimer=null}
+$('mic').onclick=async()=>{if(await micOn()&&running&&PH[S.phase].id==='notes')notesStart()};
+$('tone').onclick=()=>{
+  if(tgt===null)nextTarget();
+  const c=ctx(),o=c.createOscillator(),g=c.createGain(),t=c.currentTime;o.type='triangle';o.frequency.value=hz(tgt);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.4,t+.05);g.gain.exponentialRampToValueAtTime(.001,t+1.5);
+  o.connect(g).connect(c.destination);o.start(t);o.stop(t+1.6);
+};
+
+/* ---------- тюнер укулеле ---------- */
+let tf=0,ttimer=null;
+document.querySelectorAll('.ts').forEach(b=>b.onclick=async()=>{
+  tf=+b.dataset.f;$('tname').textContent=b.dataset.n+' · '+tf.toFixed(1)+' Гц';
+  if(!(await micOn()))return;
+  clearInterval(ttimer);ttimer=setInterval(()=>{
+    const f=readF();
+    if(f>0){
+      const c=1200*Math.log2(f/tf);
+      if(Math.abs(c)>600){$('tlive').textContent='Другая струна ('+f.toFixed(0)+' Гц)';return}
+      $('tneedle').style.left=(50+Math.max(-50,Math.min(50,c)))+'%';
+      $('tlive').textContent=Math.abs(c)<6?'Настроена ✓':(c<0?'Низко, подтяните колок ('+c.toFixed(0)+')':'Высоко, ослабьте ('+c.toFixed(0)+')');
+    }
+  },60);
+});
+$('tuneBtn').onclick=()=>$('tunerBox').classList.toggle('hid');
+$('tclose').onclick=()=>{$('tunerBox').classList.add('hid');clearInterval(ttimer)};
+
+/* ---------- звук аккордов, проверка, уроки ---------- */
+function playSig(sig,t,gain){const c=ctx(),b=c.createBuffer(1,sig.length,c.sampleRate);b.getChannelData(0).set(sig);
+  const s=c.createBufferSource(),g=c.createGain();g.gain.value=gain||1;s.buffer=b;s.connect(g).connect(c.destination);s.start(t)}
+function hearChord(n){const c=ctx();playSig(Chord.chordSignal(c.sampleRate,n,'down',1.8),c.currentTime+0.05)}
+function curChordName(){const id=PH[S.phase].id;return(DRILL.includes(id)&&seq.length)?seq[idx%seq.length]:st().chords[0]}
+function hearPattern(){
+  const c=ctx(),n=curChordName(),pat=curPat(),cells=pat.c,e=60/S.bpm/2,t0=c.currentTime+0.1;
+  if(pat.pick){
+    const sig={};'GCEA'.split('').forEach((ch,si)=>sig[ch]=Chord.stringSignal(c.sampleRate,n,si,1.2));
+    for(let bar=0;bar<2;bar++)cells.forEach((x,i)=>{if(sig[x])playSig(sig[x],t0+(bar*8+i)*e,1)});
+    return;
+  }
+  const dn=Chord.chordSignal(c.sampleRate,n,'down',1.4),up=Chord.chordSignal(c.sampleRate,n,'up',1.0);
+  for(let bar=0;bar<2;bar++)cells.forEach((x,i)=>{const t=t0+(bar*8+i)*e;if(x==='↓')playSig(dn,t,1);else if(x==='↑')playSig(up,t,.6)});
+}
+$('hearC').onclick=()=>hearChord(curChordName());
+$('hearP').onclick=hearPattern;
+$('homeB').onclick=()=>{
+  if(TGW&&typeof TGW.addToHomeScreen==='function'&&TGW.isVersionAtLeast&&TGW.isVersionAtLeast('8.0')){try{TGW.addToHomeScreen();return}catch(e){}}
+  $('homeTxt').textContent='Эта версия Telegram не умеет добавлять сама. Откройте адрес тренажёра в Safari: Поделиться → На экран Домой. Или закрепите чат с ботом наверху списка и открывайте тренажёр кнопкой «Тренажёр».';
+};
+document.querySelectorAll('.cc').forEach(b=>b.onclick=()=>{const n=b.dataset.c;hearChord(n);$('ccShape').innerHTML=shape(n);$('ccTxt').textContent=n+': '+FING[n]});
+$('curS').style.cursor=$('nxtS').style.cursor='pointer';
+$('curS').onclick=()=>hearChord(seq.length&&DRILL.includes(PH[S.phase].id)?seq[idx%seq.length]:st().chords[0]);
+$('nxtS').onclick=()=>{if(seq.length)hearChord(seq[(idx+1)%seq.length])};
+function checkChord(){const w=$('snd').checked;$('snd').checked=false;return checkChord0().finally(()=>{$('snd').checked=w})}
+async function checkChord0(){
+  const want=curChordName();$('checkBox').classList.remove('hid');
+  $('chkTxt').textContent='Нужен аккорд '+want+'. Подготовьте пальцы. Через секунду сыграйте его 2–3 раза и дайте звучать.';
+  if(!(await micOn())){$('chkTxt').textContent='Нет доступа к микрофону.';return}
+  await new Promise(r=>setTimeout(r,1000));
+  $('chkTxt').textContent='Слушаю…';
+  const sr=ac.sampleRate,N=an2.fftSize,fb=new Float32Array(N/2),acc=new Array(12).fill(0);let frames=0;const t0=performance.now();
+  while(performance.now()-t0<3000){
+    await new Promise(r=>setTimeout(r,80));
+    an.getFloatTimeDomainData(vbuf);let r=0;for(const x of vbuf)r+=x*x;if(Math.sqrt(r/vbuf.length)<0.01)continue;
+    an2.getFloatFrequencyData(fb);const mag=Array.from(fb,db=>Math.pow(10,db/20));
+    Chord.chroma(mag,sr,N).forEach((v,i)=>acc[i]+=v);frames++;
+  }
+  if(!frames){$('chkTxt').textContent='Не слышу звука. Подвиньте микрофон ближе или играйте громче.';return}
+  const r=Chord.classify(acc),b=r[0],w=r.find(x=>x.name===want);
+  if(!w){$('chkTxt').textContent='Для аккорда '+want+' проверка не работает: он слишком похож на другие. Сравните на слух с кнопкой «Услышать аккорд».';return}
+  const margin=b.score-(r[1]?r[1].score:0);
+  $('chkTxt').textContent=(b.name===want&&b.score>=0.7)
+    ?(margin>=0.06?'Слышу аккорд '+want+' ✓ Хорошо. Повторите ещё несколько раз.':'Похоже на '+want+', но уверенности нет (близко к '+r[1].name+'). Сравните на слух с кнопкой «Услышать аккорд».')
+    :'Больше похоже на '+b.name+' (совпадение с '+want+': '+Math.round(w.score*100)+'%). '+want+': '+(FING[want]||'')+' Проверьте, что все 4 струны звучат без дребезга.';
+}
+$('chkC').onclick=checkChord;$('chkClose').onclick=()=>$('checkBox').classList.add('hid');
+const LESSONS=[
+ {t:'1. Как держать',x:'Укулеле лежит на предплечье правой руки и прижато к груди. Левая рука держит гриф снизу, большой палец сзади грифа. Корпус не зажимайте: звук должен идти свободно.'},
+ {t:'2. Левая рука',x:'Прижимайте струну кончиком пальца, почти вертикально, в самом начале лада: сразу за металлической планкой со стороны головки (там, где колки), но не на самой планке. Соседние струны не трогайте: сустав приподнят, палец не лежит плашмя.'},
+ {t:'3. Правая рука',x:'Бейте указательным пальцем по струнам над розеткой: вниз от G к A, вверх обратно. Кисть качается из запястья, как будто стряхиваете воду. На пропусках рука продолжает качаться.'},
+ {t:'4. Как читать схему',x:'Четыре вертикальные линии: струны G, C, E, A слева направо. Горизонтали: лады (промежутки между металлическими планками, первый ближе к головке с колками). Точка: куда поставить палец. Кружок сверху: струна звучит открытой. Цифры под схемой: лады струн G C E A.'},
+ {t:'5. Если плохо звучит',x:'Дребезжит: палец далеко от лада или слабо прижат. Глухо: палец касается соседней струны, приподнимите сустав. Больно кончикам пальцев: нормально первые дни, делайте перерывы. Больно в суставах или запястье: остановитесь. Не получается: уберите 10 BPM и играйте один аккорд.'},
+ {t:'6. Как учить',x:'Сначала послушайте аккорд (нажмите на схему), потом поставьте пальцы и проверьте на слух кнопкой «Проверить аккорд». Один чистый аккорд важнее десяти грязных. Быстро придёт само: сначала чисто и медленно.'},
+ {t:'7. Берегите пальцы',x:'Давите минимально: ровно столько, чтобы звук был чистым. Ставьте палец сразу за металлической планкой, не посередине лада. Пальцы, которые не заняты, держите рядом со струнами, не высоко. Жжение, острая боль, онемение или повреждённая кожа — повод остановиться. Чередуйте аккорды, ритм и пение; перерывы по таймеру обязательны.'},
+ {t:'8. Инструмент',x:'При покупке концертной укулеле попросите в магазине проверить высоту струн над грифом (action) и настроить инструмент: слишком высокие струны заставляют давить сильнее. Берите струны обычного натяжения, не самые жёсткие. Хорошая наладка важнее модели.'},
+ {t:'Песня 1. Мысль',x:'Сформулируйте одним предложением, о чём песня. Например: «я в новом городе, и мне хорошо». Красивый текст пока не нужен.'},
+ {t:'Песня 2. Центральная фраза',x:'Найдите главную фразу припева: 4–8 слогов, которую захочется повторить. Это хук. Например: «Я оставил прошлое на другом берегу».'},
+ {t:'Песня 3. Куплет',x:'Четыре строки: где я, что происходит, что я чувствую, что изменилось. Образы вместо общих слов: вместо «мне грустно» — «ночной автобус увозит последние огни».'},
+ {t:'Песня 4. Припев',x:'Четыре строки, проще куплета, с центральной фразой. Припев поётся выше куплета (цикл F C G6 Am). Повторы и слова «я», «ты» помогают запомнить.'},
+ {t:'Песня 5. Мелодия',x:'Играйте цикл и напевайте «ла-ла-ла» без слов, пока не появится мотив на 3–5 нотах. Запишите его кнопкой «Записать». Потом подставьте слова под готовый ритм.'},
+ {t:'Песня 6. Готовая форма',x:'Интро (1 цикл F C G6 Am: напевайте хук без слов или со словами). Куплет 1 (2 цикла Am F C G6). Припев (2 цикла F C G6 Am, хук первой и последней строкой). Куплет 2. Припев. Пауза в один такт и последний припев. Выходит около 2,5 минут. Хук слышен уже в первые 15 секунд.'},
+ {t:'Почему именно так (исследования)',x:'Опора из нашего ресёрча: 1) оптимальная новизна: знакомая форма и одно отличие (у нас пауза перед последним припевом); 2) простые слова и повтор ключевой строки; 3) хук в первые секунды: интро короткое; 4) удержание слушателя в первые 30 секунд. Честно: это тренды по большим выборкам, а не гарантия. Хит по формуле не получить, но песню, которую запомнят с первого раза, можно.'},
+ {t:'Чек-лист записи',x:'1) Укулеле настроена. 2) Телефон лежит на расстоянии вытянутой руки, комната тихая. 3) Три дубля подряд, не останавливаясь при ошибке. 4) Выберите дубль, где лучше хук, а не где меньше ошибок. 5) Вырежьте 15 секунд припева для соцсетей. 6) Покажите знакомому: он напоёт хук через час?'},
+ {t:'Если не получается',x:'Пальцы болят — перерыв 10 минут, давите легче. Смена аккорда тормозит — вернитесь к паре и играйте вдвое медленнее. Хук не придумывается — пойте любые слоги «ла-ла» и записывайте, потом выбирайте. Застряли на этапе — оставайтесь ещё на 30 минут, не пропускайте.'}
+];
+const VIDEOS=[
+ ['Урок 1: как держать, первый бой и аккорды Am, Dm, E7 (14 мин, 1,1 млн просмотров)','https://www.youtube.com/watch?v=Ql3ElhtQJuY'],
+ ['Как держать укулеле (199 тыс.)','https://www.youtube.com/watch?v=g_7u1hKCzko'],
+ ['Строй, аккорды и бой (9,5 мин, 453 тыс.)','https://www.youtube.com/watch?v=z57W_E2DEdo'],
+ ['Как играть боем (3,5 мин, 168 тыс.)','https://www.youtube.com/watch?v=Jw4BJOcxqK8'],
+ ['Лучший бой для начинающих (Алёна Кравченко)','https://www.youtube.com/watch?v=gG9DM9hSXyg'],
+ ['Укулеле за 5 минут (2,4 млн)','https://www.youtube.com/watch?v=1RGeXr1b-jw']
+];
+let hi=0;
+function showHelp(){const l=LESSONS[hi];$('hTitle').textContent=l.t;$('hTxt').textContent=l.x;$('hNum').textContent=(hi+1)+' / '+LESSONS.length}
+$('helpB').onclick=()=>{$('helpBox').classList.toggle('hid');showHelp();$('hVid').innerHTML=VIDEOS.map(v=>`<div style="margin-bottom:4px"><a href="${v[1]}" target="_blank" rel="noopener">${v[0]}</a></div>`).join('')};
+$('hPrev').onclick=()=>{hi=(hi+LESSONS.length-1)%LESSONS.length;showHelp()};
+$('hNext').onclick=()=>{hi=(hi+1)%LESSONS.length;showHelp()};
+$('hClose').onclick=()=>$('helpBox').classList.add('hid');
+
+/* ---------- запись идей ---------- */
+let mr=null,chunks=[];
+$('rec').onclick=async()=>{
+  if(mr&&mr.state==='recording'){mr.stop();return}
+  try{
+    const s=vstream||await navigator.mediaDevices.getUserMedia({audio:true});
+    mr=new MediaRecorder(s);chunks=[];mr.ondataavailable=e=>chunks.push(e.data);
+    mr.onstop=()=>{const a=document.createElement('audio');a.controls=true;a.src=URL.createObjectURL(new Blob(chunks,{type:mr.mimeType}));$('recs').prepend(a);$('rec').textContent='● Записать идею'};
+    mr.start();$('rec').textContent='■ Стоп';
+  }catch(e){$('rec').textContent='Запись недоступна'}
+};
+
+/* ---------- ход занятия ---------- */
+function enterPhase(){
+  const id=PH[S.phase].id;metroStop();notesStop();showPhase();
+  if(DRILL.includes(id))metroStart();
+  if(id==='notes'){if(an)notesStart();else micOn().then(ok=>{if(ok&&running)notesStart()})}
+}
+function advance(){
+  S.phase++;
+  if(S.phase>=PH.length){
+    S.phase=0;S.round++;
+    if(S.stageSec>=stTarget()&&S.stage<STAGES.length-1){
+      running=false;wait=true;clearInterval(tickT);metroStop();notesStop();
+      save();showPhase();
+      $('gateTxt').textContent='Этап «'+st().n+'» пройден по времени. Проверьте себя: '+GOALS[S.stage]+' Получается — идём в «'+STAGES[S.stage+1].n+'». Нет — ещё 30 минут здесь.';
+      $('gateBox').classList.remove('hid');$('go').textContent='Ждём ответ';return;
+    }
+  }
+  save();enterPhase();
+}
+function endPhase(){
+  const id=PH[S.phase].id;
+  if(id==='pairs'||id==='loop'){
+    metroStop();running=false;wait=true;clearInterval(tickT);
+    $('rateBox').classList.remove('hid');$('go').textContent='Ждём оценку';return;
+  }
+  advance();
+}
+function tick(){
+  if(!running)return;
+  left--;S.totalSec++;
+  if(PH[S.phase].id!=='rest')S.stageSec++;
+  $('tm').textContent=fmt(Math.max(0,left));
+  if(S.totalSec%10===0){save();renderTop()}
+  if(left<=0){try{if(ac){click(ac.currentTime,2);click(ac.currentTime+.2,2)}}catch(e){}endPhase()}
+}
+function resume(){
+  wait=false;running=true;$('go').textContent='Пауза';wake();
+  const id=PH[S.phase].id;
+  if(DRILL.includes(id))metroStart();
+  if(id==='notes'){if(an)notesStart();else micOn().then(ok=>{if(ok&&running)notesStart()})}
+  clearInterval(tickT);tickT=setInterval(tick,1000);
+}
+$('go').onclick=()=>{
+  if(wait)return;
+  if(running){running=false;clearInterval(tickT);metroStop();notesStop();$('go').textContent='Продолжить';return}
+  ctx();resume();
+};
+$('skip').onclick=()=>{running=false;wait=false;clearInterval(tickT);['rateBox','gateBox'].forEach(i=>$(i).classList.add('hid'));$('go').textContent='Старт';advance()};
+function rate(d){S.bpm=Math.max(30,Math.min(160,S.bpm+d));save();$('rateBox').classList.add('hid');wait=false;advance();if(!wait)resume()}
+$('rok').onclick=()=>rate(5);$('rbad').onclick=()=>rate(-5);
+$('gok').onclick=()=>{S.stage++;S.stageSec=0;S.extra=0;save();$('gateBox').classList.add('hid');wait=false;showPhase();enterPhase();resume()};
+$('gmore').onclick=()=>{S.extra+=30;save();$('gateBox').classList.add('hid');wait=false;enterPhase();resume()};
+$('bm').onclick=()=>{S.bpm=Math.max(30,S.bpm-5);save();renderTop()};
+$('bp').onclick=()=>{S.bpm=Math.min(160,S.bpm+5);save();renderTop()};
+$('reset').onclick=()=>{if(!confirm('Стереть весь прогресс и начать с нуля?'))return;S={round:1,phase:0,stage:0,stageSec:0,extra:0,bpm:45,totalSec:0,chg:0,str:0,hit:0};save();running=false;wait=false;clearInterval(tickT);metroStop();notesStop();$('go').textContent='Старт';showPhase()};
+showPhase();
+if(!S.intro){S.intro=true;save();$('helpB').click()}
+</script>
+</body>
+</html>
