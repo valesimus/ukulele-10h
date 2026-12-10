@@ -14,7 +14,7 @@
     if(pat.pick){var sig={};'GCEA'.split('').forEach(function(ch,si){sig[ch]=Chord.stringSignal(c.sampleRate,n,si,1.2)});
       for(var b=0;b<2;b++)cells.forEach(function(x,i){if(sig[x])playSig(sig[x],t0+(b*8+i)*e,1)});return}
     var dn=Chord.chordSignal(c.sampleRate,n,'down',1.4),up=Chord.chordSignal(c.sampleRate,n,'up',1.0);
-    for(var k=0;k<2;k++)cells.forEach(function(x,i){var t=t0+(k*8+i)*e;if(x==='↓')playSig(dn,t,1);else if(x==='↑')playSig(up,t,.6)});
+    for(var k=0;k<2;k++)cells.forEach(function(x,i){var t=t0+(k*8+i)*e;if(x==='↓')playSig(dn,t,1);else if(x==='↑')playSig(up,t,.6);else if(x==='✕')click(t,1)});
   }
   function tone(hz){var c=ctx(),o=c.createOscillator(),g=c.createGain(),t=c.currentTime;o.type='triangle';o.frequency.value=hz;
     g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.4,t+.05);g.gain.exponentialRampToValueAtTime(.001,t+1.5);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+1.6)}

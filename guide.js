@@ -5,7 +5,7 @@ const A=Audio2,C=Course,FAST=/[?&]fast=1/.test(location.search);
 const TGW=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
 try{if(window.Telegram&&Telegram.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand()}}catch(e){}
 const CS=(TGW&&TGW.CloudStorage&&TGW.isVersionAtLeast&&TGW.isVersionAtLeast('6.9'))?TGW.CloudStorage:null;
-const CH={C:[0,0,0,3],Am:[2,0,0,0],F:[2,0,1,0],G6:[0,2,0,2]};
+const CH={C:[0,0,0,3],Am:[2,0,0,0],F:[2,0,1,0],G6:[0,2,0,2],Am7:[0,0,0,0],Cmaj7:[0,0,0,2]};
 const RU={C:'до',D:'ре',E:'ми',F:'фа',G:'соль',A:'ля',B:'си'},NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const nm=m=>{const n=NAMES[((m%12)+12)%12];return n+(Math.floor(m/12)-1)+(RU[n]?' · '+RU[n]:'')};
 const hzOf=m=>440*Math.pow(2,(m-69)/12);
