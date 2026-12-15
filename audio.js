@@ -11,6 +11,7 @@
   function hearChord(n){var c=ctx();playSig(Chord.chordSignal(c.sampleRate,n,'down',1.8),c.currentTime+0.05)}
   function hearPattern(n,pat,bpm){
     var c=ctx(),cells=pat.c,e=60/bpm/2,t0=c.currentTime+0.1;
+    if(pat.riff){var oi={G:0,C:1,E:2,A:3};for(var rb=0;rb<2;rb++)cells.forEach(function(x,i){if(!x)return;var f=Chord.OPEN[oi[x[0]]]*Math.pow(2,(+x.slice(1))/12);playSig(Chord.pluck(c.sampleRate,f,1.0,oi[x[0]]+7).map(function(v){return v*0.5}),t0+(rb*8+i)*e,1)});return}
     if(pat.pick){var sig={};'GCEA'.split('').forEach(function(ch,si){sig[ch]=Chord.stringSignal(c.sampleRate,n,si,1.2)});
       for(var b=0;b<2;b++)cells.forEach(function(x,i){if(sig[x])playSig(sig[x],t0+(b*8+i)*e,1)});return}
     var dn=Chord.chordSignal(c.sampleRate,n,'down',1.4),up=Chord.chordSignal(c.sampleRate,n,'up',1.0);
